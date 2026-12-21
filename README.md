@@ -52,15 +52,17 @@ Because this repo includes an `AGENTS.md` blueprint, you can also ask your AI th
 * **Lock Original Pixels + Feathered Seam Blending:** Keeps 100% of your original character faces, lighting, and front-cover typography crisp while smoothly feathering the seam into the AI-expanded edges.
 * **Partial Fine-Tune ("Keep Good Half!"):** Love the top expansion but want to re-roll the bottom? Click **🔒 Keep Top • Redo Bottom** (or vice versa), or mix-and-match the best top and bottom halves from your **Attempts History** bar at the bottom.
 * **Fine-Tune Position Nudge:** Nudge your cover in 15px steps or shrink by `-2%` to rescue text from trim edges.
+* **One-Click Send to Paperback:** Once your ebook cover looks right, click **📖 Send Ebook to Paperback Tab →** to drop the finished `1600×2560` cover straight onto the Paperback Full Wrap front cover (no exporting and re-uploading required), while keeping your Ebook tab intact.
 
 ### 📖 Mode 2: KDP Paperback Full Wrap Studio
 * **Official KDP Template Support:** Drop your official Amazon KDP Cover Calculator `.zip` or `.png` template directly onto the page—or use the built-in KDP Calculator (Trim Size, Page Count, and Paper Type: B&W Cream, B&W White, Standard/Premium Color).
-* **Automatic Spine & Back Cover Outpainting:** Snaps your front cover to the right side of the wrap and uses AI to seamlessly extend your background atmosphere across the spine and back cover while keeping the back cover clean for your blurb.
+* **Automatic Spine & Back Cover Outpainting (or Solid Color Fill):** Snaps your front cover to the right side of the wrap and either uses AI to seamlessly extend your background atmosphere across the spine and back cover, **or** fills the spine and back cover with a **Solid Color (No AI)** using a visual color swatch, hex code input, or the built-in **💉 Pick from Cover** eyedropper.
 * **Back Cover Blurb & Spine Typography Studio:**
   * Format your **Hook/Tagline** and **Back Cover Blurb** with book-ready Google Fonts, custom colors, line spacing, and alignment (Left, Centered, or Full Justified).
-  * Add a customizable **Readability Vignette (Scrim)** and drop shadow behind your blurb so text is effortless to read over illustrated backgrounds.
+  * Add a customizable **Readability Vignette (Scrim)** with adjustable **opacity**, **edge softness** (from a `0 px` crisp hard-edged box to a `100 px` ultra-soft feathered transition), and drop shadow behind your blurb.
   * Add **Spine Book Title**, **Spine Author Name** (automatically rotated 90° and centered on the spine), and an upright **Series Number**.
 * **One-Click 300 DPI Print-Ready PDF:** Exports a print-ready `.pdf` sized to your exact KDP trim + spine + bleed dimensions (with all guide lines automatically hidden).
 
-### 💾 Project Save & Portable Backups
-* Save your cover projects (including original artwork, KDP template, typography settings, and every generated attempt) to your local `projects/` folder, or export a portable `.coverproj.json` file.
+### 💾 Unified Project Save & Portable Backups
+* Switching between the **Ebook** and **Paperback** tabs preserves both workspaces in memory.
+* **Save Project** saves *both* your Ebook and Paperback tabs together (including original artwork, KDP template, typography settings, and every generated/solid-color attempt) into your local `projects/` folder (`📱 Ebook + 📖 Paperback`), or exports a portable `.coverproj.json` file.

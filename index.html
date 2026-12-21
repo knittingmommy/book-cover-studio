@@ -860,6 +860,23 @@
             </button>
           </div>
         </div>
+
+        <!-- Solid Color Back & Spine Fill Box (Paperback Mode — No AI Needed) -->
+        <div class="refine-box" id="paperbackSolidFillBox" style="display:none; border-color: rgba(124, 92, 255, 0.45);">
+          <div style="font-size:11.5px; font-weight:700; color:#d6cbff; display:flex; justify-content:space-between; align-items:center;">
+            <span>🎨 Or Fill Back &amp; Spine with Solid Color (No AI)</span>
+          </div>
+          <div style="display: grid; grid-template-columns: 44px 1fr auto; gap: 6px; align-items: center;">
+            <input type="color" id="solidBackColorInput" value="#141724" title="Pick solid back cover color" style="height: 33px; width: 44px; background: var(--bg-input); border: 1px solid var(--border); border-radius: 6px; cursor: pointer; padding: 2px;" />
+            <input type="text" id="solidBackHexInput" value="#141724" maxlength="7" placeholder="#141724" title="Type or paste a hex color code" style="font-family: monospace; text-transform: uppercase;" />
+            <button id="pickCoverColorBtn" disabled title="Click then click anywhere on your front cover to sample its exact color">
+              💉 Pick from Cover
+            </button>
+          </div>
+          <button class="btn-refine" id="applySolidBackBtn" disabled style="width: 100%;" title="Fill the spine and back cover with this solid color instead of using AI">
+            🎨 Fill Back &amp; Spine with Solid Color
+          </button>
+        </div>
       </div>
 
       <!-- 4. Blending & Export -->
@@ -907,6 +924,9 @@
             🖨 Download Print PDF
           </button>
         </div>
+        <button id="sendToPaperbackBtn" disabled style="margin-top: 6px; width: 100%; background: linear-gradient(135deg, #7c5cff 0%, #0d9488 100%); border-color: #2dd4bf; color: #fff; padding: 9px 12px; font-size: 12.5px; font-weight: 700;" title="Send your finished 1600×2560 Ebook cover directly to the Paperback Full Wrap tab as the Front Cover">
+          📖 Send Ebook to Paperback Tab →
+        </button>
       </div>
 
       <!-- 5. PAPERBACK ONLY: Back Cover Blurb & Spine Typography Studio -->
@@ -991,9 +1011,14 @@
             <input type="range" id="scrimOpacitySlider" min="0" max="92" value="55" />
           </div>
           <div class="control-row">
-            <label><span>Text Drop Shadow</span><span id="shadowVal">14 px</span></label>
-            <input type="range" id="textShadowSlider" min="0" max="32" value="14" />
+            <label><span>Vignette Edge Softness</span><span id="scrimBlurVal">36 px</span></label>
+            <input type="range" id="scrimBlurSlider" min="0" max="100" value="36" title="0 px = crisp hard edge, 100 px = very soft feathered transition" />
           </div>
+        </div>
+
+        <div class="control-row">
+          <label><span>Text Drop Shadow</span><span id="shadowVal">14 px</span></label>
+          <input type="range" id="textShadowSlider" min="0" max="32" value="14" />
         </div>
 
         <div class="refine-box" style="margin-top: 2px;">
@@ -1271,6 +1296,11 @@
     const partialRedoBox = document.getElementById("partialRedoBox");
     const redoBottomOnlyBtn = document.getElementById("redoBottomOnlyBtn");
     const redoTopOnlyBtn = document.getElementById("redoTopOnlyBtn");
+    const paperbackSolidFillBox = document.getElementById("paperbackSolidFillBox");
+    const solidBackColorInput = document.getElementById("solidBackColorInput");
+    const solidBackHexInput = document.getElementById("solidBackHexInput");
+    const pickCoverColorBtn = document.getElementById("pickCoverColorBtn");
+    const applySolidBackBtn = document.getElementById("applySolidBackBtn");
 
     const preserveOriginalCheck = document.getElementById("preserveOriginalCheck");
     const featherControlRow = document.getElementById("featherControlRow");
@@ -1285,6 +1315,7 @@
     const downloadJpgBtn = document.getElementById("downloadJpgBtn");
     const downloadRawAiBtn = document.getElementById("downloadRawAiBtn");
     const downloadKdpPdfBtn = document.getElementById("downloadKdpPdfBtn");
+    const sendToPaperbackBtn = document.getElementById("sendToPaperbackBtn");
 
     const paperbackTextSection = document.getElementById("paperbackTextSection");
     const backHookInput = document.getElementById("backHookInput");
@@ -1304,6 +1335,8 @@
     const blurbYVal = document.getElementById("blurbYVal");
     const scrimOpacitySlider = document.getElementById("scrimOpacitySlider");
     const scrimVal = document.getElementById("scrimVal");
+    const scrimBlurSlider = document.getElementById("scrimBlurSlider");
+    const scrimBlurVal = document.getElementById("scrimBlurVal");
     const textShadowSlider = document.getElementById("textShadowSlider");
     const shadowVal = document.getElementById("shadowVal");
     const spineTitleInput = document.getElementById("spineTitleInput");
@@ -1382,8 +1415,148 @@
     let historyItems = [];
     let activeHistoryIndex = -1;
 
-    // Dragging state
+    // Independent per-tab workspace snapshots so Ebook & Paperback both stay intact in one project!
+    let tabWorkspaces = { ebook: null, paperback: null };
+
+    function captureCurrentTabSnapshot() {
+      if (!sourceImg) return null;
+      return {
+        sourceImg,
+        sourceFileName,
+        imgX,
+        imgY,
+        imgW,
+        imgH,
+        baseFitScale,
+        customZoom,
+        activePosPreset,
+        viewMode,
+        aiTopLayerImg,
+        aiBottomLayerImg,
+        aiVerticalOffset,
+        historyItems: historyItems.slice(),
+        activeHistoryIndex,
+        topPrompt: topPromptInput.value,
+        bottomPrompt: bottomPromptInput.value,
+        preserveOriginal: preserveOriginalCheck.checked,
+        feather: parseInt(featherSlider.value, 10)
+      };
+    }
+
+    function applyTabSnapshot(snap, mode) {
+      if (!snap || !snap.sourceImg) {
+        sourceImg = null;
+        aiTopLayerImg = null;
+        aiBottomLayerImg = null;
+        aiVerticalOffset = 0;
+        aiOffsetSlider.value = 0;
+        aiOffsetLabel.textContent = "0 px";
+        aiAlignRow.style.display = "none";
+        historyItems = [];
+        activeHistoryIndex = -1;
+        imgX = 0;
+        imgY = 0;
+        imgW = TARGET_W;
+        imgH = TARGET_H;
+        baseFitScale = 1;
+        customZoom = 100;
+        scaleSlider.value = 100;
+        scaleValLabel.textContent = "100%";
+        scaleFitWidthBtn.classList.add("active");
+        scaleContainBtn.classList.remove("active");
+        customScaleRow.style.display = "none";
+        origDimText.textContent = "—";
+        sourceRatioBadge.textContent = "None";
+
+        viewResultBtn.disabled = true;
+        viewRawAiBtn.disabled = true;
+        downloadPngBtn.disabled = true;
+        downloadJpgBtn.disabled = true;
+        downloadRawAiBtn.disabled = true;
+        downloadKdpPdfBtn.disabled = true;
+        redoBottomOnlyBtn.disabled = true;
+        redoTopOnlyBtn.disabled = true;
+        generateBtn.disabled = true;
+        sendToPaperbackBtn.disabled = true;
+        pickCoverColorBtn.disabled = true;
+        applySolidBackBtn.disabled = true;
+        saveProjectBtn.disabled = !(tabWorkspaces.ebook || tabWorkspaces.paperback);
+
+        setViewMode("layout");
+        updateGapSummary();
+        renderHistoryBar();
+        renderCanvas();
+        return;
+      }
+
+      sourceImg = snap.sourceImg;
+      sourceFileName = snap.sourceFileName || sourceFileName || "cover";
+      imgX = snap.imgX;
+      imgY = snap.imgY;
+      imgW = snap.imgW;
+      imgH = snap.imgH;
+      baseFitScale = snap.baseFitScale || (TARGET_W / sourceImg.width);
+      customZoom = snap.customZoom || 100;
+      activePosPreset = snap.activePosPreset || (mode === "ebook" ? "both" : "right_trim");
+      aiTopLayerImg = snap.aiTopLayerImg || null;
+      aiBottomLayerImg = snap.aiBottomLayerImg || null;
+      aiVerticalOffset = snap.aiVerticalOffset || 0;
+      historyItems = (snap.historyItems || []).slice();
+      activeHistoryIndex = typeof snap.activeHistoryIndex === "number" ? snap.activeHistoryIndex : -1;
+
+      if (typeof snap.topPrompt === "string") topPromptInput.value = snap.topPrompt;
+      if (typeof snap.bottomPrompt === "string") bottomPromptInput.value = snap.bottomPrompt;
+      if (typeof snap.preserveOriginal === "boolean") {
+        preserveOriginalCheck.checked = snap.preserveOriginal;
+        featherControlRow.style.opacity = preserveOriginalCheck.checked ? "1" : "0.4";
+      }
+      if (typeof snap.feather === "number") {
+        featherSlider.value = snap.feather;
+        featherValLabel.textContent = `${snap.feather} px`;
+      }
+
+      origDimText.textContent = `${sourceImg.width} × ${sourceImg.height}`;
+      sourceRatioBadge.textContent = detectRatioLabel(sourceImg.width, sourceImg.height);
+      scaleSlider.value = customZoom;
+      scaleValLabel.textContent = `${customZoom}%`;
+      const isCustomZoom = customZoom !== 100;
+      scaleFitWidthBtn.classList.toggle("active", !isCustomZoom);
+      scaleContainBtn.classList.toggle("active", isCustomZoom);
+      customScaleRow.style.display = isCustomZoom ? "flex" : "none";
+
+      aiOffsetSlider.value = aiVerticalOffset;
+      aiOffsetLabel.textContent = `${aiVerticalOffset > 0 ? "+" : ""}${aiVerticalOffset} px`;
+
+      const hasResult = Boolean(aiTopLayerImg || aiBottomLayerImg);
+      aiAlignRow.style.display = hasResult ? "flex" : "none";
+      viewResultBtn.disabled = !hasResult;
+      viewRawAiBtn.disabled = !hasResult;
+      downloadPngBtn.disabled = !hasResult;
+      downloadJpgBtn.disabled = !hasResult;
+      downloadRawAiBtn.disabled = !hasResult;
+      downloadKdpPdfBtn.disabled = !hasResult;
+      generateBtn.disabled = false;
+      saveProjectBtn.disabled = false;
+      sendToPaperbackBtn.disabled = false;
+      pickCoverColorBtn.disabled = false;
+      applySolidBackBtn.disabled = false;
+
+      if (mode === "ebook") {
+        updatePositionButtons(activePosPreset);
+      } else {
+        posSnapRightTrimBtn.classList.toggle("active", activePosPreset === "right_trim");
+        posSnapRightFullBleedBtn.classList.toggle("active", activePosPreset === "right_bleed");
+      }
+
+      setViewMode(hasResult ? (snap.viewMode || "result") : "layout");
+      updateGapSummary();
+      renderHistoryBar();
+      renderCanvas();
+    }
+
+    // Dragging & Eyedropper state
     let isDragging = false;
+    let isPickingColor = false;
     let dragStartX = 0;
     let dragStartY = 0;
     let dragInitImgX = 0;
@@ -1407,8 +1580,13 @@
 
     window.addEventListener("resize", fitViewport);
 
-    // Switch between Ebook (5:8) and Paperback Full Wrap (KDP)
-    function setAppMode(newMode) {
+    // Switch between Ebook (5:8) and Paperback Full Wrap (KDP) while preserving each tab's workspace
+    function setAppMode(newMode, options = {}) {
+      const { skipSaveCurrent = false, skipRestoreTarget = false } = options;
+      if (!skipSaveCurrent && newMode !== appMode) {
+        tabWorkspaces[appMode] = captureCurrentTabSnapshot();
+      }
+
       appMode = newMode;
       modeEbookBtn.classList.toggle("active", appMode === "ebook");
       modePaperbackBtn.classList.toggle("active", appMode === "paperback");
@@ -1427,8 +1605,11 @@
         topPromptInput.placeholder = "e.g. Extend the dark stormy sky, tree branches, or cathedral ceiling upward...";
         bottomPromptRow.style.display = "flex";
         partialRedoBox.style.display = "flex";
+        paperbackSolidFillBox.style.display = "none";
+        setColorPickerMode(false);
         generateBtn.textContent = "✨ Expand All Unfilled Zones";
         downloadKdpPdfBtn.style.display = "none";
+        sendToPaperbackBtn.style.display = "inline-flex";
         paperbackTextSection.style.display = "none";
         aiAlignLabel.textContent = "AI Layer Vertical Fine-Tune";
       } else {
@@ -1445,8 +1626,10 @@
         topPromptInput.placeholder = "e.g. Continue the moody forest background and lighting seamlessly across the spine and left back cover, keeping room for back blurb text...";
         bottomPromptRow.style.display = "none";
         partialRedoBox.style.display = "none";
+        paperbackSolidFillBox.style.display = "flex";
         generateBtn.textContent = "✨ Generate Spine & Back Cover (Left Side)";
         downloadKdpPdfBtn.style.display = "inline-flex";
+        sendToPaperbackBtn.style.display = "none";
         paperbackTextSection.style.display = "flex";
         aiAlignLabel.textContent = "AI Layer Horizontal Fine-Tune";
       }
@@ -1457,16 +1640,8 @@
       syncQuickGuideButton();
       fitViewport();
 
-      if (sourceImg) {
-        if (appMode === "ebook") {
-          baseFitScale = TARGET_W / sourceImg.width;
-          applyScaleAndPosition("both");
-        } else {
-          snapFrontCoverPaperback("right_trim");
-        }
-      } else {
-        updateGapSummary();
-        renderCanvas();
+      if (!skipRestoreTarget) {
+        applyTabSnapshot(tabWorkspaces[appMode], appMode);
       }
     }
 
@@ -1751,6 +1926,9 @@
           aiAlignRow.style.display = "none";
           generateBtn.disabled = false;
           saveProjectBtn.disabled = false;
+          sendToPaperbackBtn.disabled = false;
+          pickCoverColorBtn.disabled = false;
+          applySolidBackBtn.disabled = false;
           projectNameInput.value = sourceFileName;
 
           origDimText.textContent = `${img.width} × ${img.height}`;
@@ -2032,6 +2210,11 @@
       scrimVal.textContent = `${scrimOpacitySlider.value}%`;
       renderCanvas();
     });
+    scrimBlurSlider.addEventListener("input", () => {
+      const v = parseInt(scrimBlurSlider.value, 10);
+      scrimBlurVal.textContent = v === 0 ? "0 px (Hard)" : `${v} px`;
+      renderCanvas();
+    });
     textShadowSlider.addEventListener("input", () => {
       shadowVal.textContent = `${textShadowSlider.value} px`;
       renderCanvas();
@@ -2061,9 +2244,129 @@
       renderCanvas();
     });
 
-    // Canvas Interactive Dragging
+    // Canvas Interactive Dragging & Eyedropper Color Sampling
+    function setColorPickerMode(enabled) {
+      isPickingColor = Boolean(enabled);
+      pickCoverColorBtn.classList.toggle("active", isPickingColor);
+      pickCoverColorBtn.textContent = isPickingColor ? "🎯 Click Cover..." : "💉 Pick from Cover";
+      canvas.style.cursor = isPickingColor ? "crosshair" : "grab";
+    }
+
+    function normalizeHex(val) {
+      const clean = (val || "").trim().replace(/^#/, "");
+      if (/^[0-9a-fA-F]{6}$/.test(clean)) return `#${clean.toLowerCase()}`;
+      if (/^[0-9a-fA-F]{3}$/.test(clean)) {
+        return `#${clean[0]}${clean[0]}${clean[1]}${clean[1]}${clean[2]}${clean[2]}`.toLowerCase();
+      }
+      return null;
+    }
+
+    async function applySolidBackColor(hexColor, pushHistory = true) {
+      if (!sourceImg || appMode !== "paperback") return;
+      const valid = normalizeHex(hexColor);
+      if (!valid) {
+        showStatus("Please enter a valid 6-digit hex color (e.g. #1A2B3C).", false, 3500, true);
+        return;
+      }
+      solidBackColorInput.value = valid;
+      solidBackHexInput.value = valid.toUpperCase();
+
+      const solidCanvas = document.createElement("canvas");
+      solidCanvas.width = TARGET_W;
+      solidCanvas.height = TARGET_H;
+      const sCtx = solidCanvas.getContext("2d");
+      sCtx.fillStyle = valid;
+      sCtx.fillRect(0, 0, TARGET_W, TARGET_H);
+      const dataUrl = solidCanvas.toDataURL("image/png");
+
+      const solidImg = await loadImagePromise(dataUrl);
+      if (!solidImg) return;
+
+      aiTopLayerImg = solidImg;
+      aiBottomLayerImg = solidImg;
+      aiVerticalOffset = 0;
+      aiOffsetSlider.value = 0;
+      aiOffsetLabel.textContent = "0 px";
+      aiAlignRow.style.display = "none";
+
+      viewResultBtn.disabled = false;
+      viewRawAiBtn.disabled = false;
+      downloadPngBtn.disabled = false;
+      downloadJpgBtn.disabled = false;
+      downloadRawAiBtn.disabled = false;
+      downloadKdpPdfBtn.disabled = false;
+
+      setViewMode("result");
+
+      if (pushHistory) {
+        historyItems.push({
+          label: `Solid ${valid.toUpperCase()}`,
+          topImg: solidImg,
+          bottomImg: solidImg,
+          topDataUrl: dataUrl,
+          bottomDataUrl: dataUrl,
+          thumbUrl: dataUrl
+        });
+        activeHistoryIndex = historyItems.length - 1;
+        renderHistoryBar();
+      }
+
+      showStatus(`Filled back cover & spine with ${valid.toUpperCase()}! Adjust Seam Feathering if you want a hard or soft spine edge.`, false, 4000);
+    }
+
+    solidBackColorInput.addEventListener("input", () => {
+      solidBackHexInput.value = solidBackColorInput.value.toUpperCase();
+    });
+
+    solidBackHexInput.addEventListener("input", () => {
+      const valid = normalizeHex(solidBackHexInput.value);
+      if (valid) {
+        solidBackColorInput.value = valid;
+      }
+    });
+
+    solidBackHexInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        applySolidBackColor(solidBackHexInput.value, true);
+      }
+    });
+
+    pickCoverColorBtn.addEventListener("click", () => {
+      if (!sourceImg) return;
+      const next = !isPickingColor;
+      setColorPickerMode(next);
+      if (next) {
+        showStatus("Click anywhere on your front cover to sample its exact color!", false, 4000);
+      }
+    });
+
+    applySolidBackBtn.addEventListener("click", () => {
+      applySolidBackColor(solidBackHexInput.value || solidBackColorInput.value, true);
+    });
+
     canvas.addEventListener("mousedown", (e) => {
       if (!sourceImg) return;
+
+      if (isPickingColor) {
+        const rect = canvas.getBoundingClientRect();
+        const px = Math.max(0, Math.min(TARGET_W - 1, Math.floor(((e.clientX - rect.left) / rect.width) * TARGET_W)));
+        const py = Math.max(0, Math.min(TARGET_H - 1, Math.floor(((e.clientY - rect.top) / rect.height) * TARGET_H)));
+
+        // Sample from a clean composite (no guide lines!) so we always capture the true artwork pixel
+        const sampleCanvas = document.createElement("canvas");
+        sampleCanvas.width = TARGET_W;
+        sampleCanvas.height = TARGET_H;
+        const sampleCtx = sampleCanvas.getContext("2d");
+        drawCompositeToContext(sampleCtx, false);
+        const pixel = sampleCtx.getImageData(px, py, 1, 1).data;
+        const toHex = (n) => n.toString(16).padStart(2, "0");
+        const sampledHex = `#${toHex(pixel[0])}${toHex(pixel[1])}${toHex(pixel[2])}`;
+
+        setColorPickerMode(false);
+        applySolidBackColor(sampledHex, true);
+        return;
+      }
+
       isDragging = true;
       const rect = canvas.getBoundingClientRect();
       const scaleFactor = TARGET_W / rect.width;
@@ -2401,8 +2704,10 @@
         targetCtx.restore();
       }
 
-      // 2. Draw Soft Feathered Readability Vignette / Scrim behind the Back Cover Blurb if text is present
+      // 2. Draw Readability Vignette / Scrim behind the Back Cover Blurb if text is present
       if (renderedBlocks.length > 0 && scrimOpacity > 0) {
+        const scrimBlur = parseInt(scrimBlurSlider.value, 10);
+        const blurPx = Number.isNaN(scrimBlur) ? 36 : scrimBlur;
         const topTextY = startY - hookSize;
         const botTextY = curY;
         const padX = 75;
@@ -2411,12 +2716,15 @@
         const rectY = topTextY - padY;
         const rectW = boxW + padX * 2;
         const rectH = (botTextY - topTextY) + padY * 2;
+        const cornerR = blurPx === 0 ? 14 : Math.min(64, 18 + Math.round(blurPx * 0.8));
 
         targetCtx.save();
-        targetCtx.filter = "blur(36px)";
+        if (blurPx > 0) {
+          targetCtx.filter = `blur(${blurPx}px)`;
+        }
         targetCtx.fillStyle = `rgba(${scrimRgb.r}, ${scrimRgb.g}, ${scrimRgb.b}, ${scrimOpacity})`;
         targetCtx.beginPath();
-        targetCtx.roundRect(rectX, rectY, rectW, rectH, 48);
+        targetCtx.roundRect(rectX, rectY, rectW, rectH, cornerR);
         targetCtx.fill();
         targetCtx.restore();
       }
@@ -3060,6 +3368,67 @@
       document.body.removeChild(link);
     });
 
+    sendToPaperbackBtn.addEventListener("click", async () => {
+      if (!sourceImg || appMode !== "ebook") return;
+      showStatus("Sending finished Ebook cover to Paperback Full Wrap...", true);
+      try {
+        const ebookDataUrl = getCleanCompositeDataURL("image/png", 0.98);
+        const finishedImg = await loadImagePromise(ebookDataUrl);
+        if (!finishedImg) throw new Error("Could not capture Ebook canvas.");
+
+        // Preserve the entire Ebook workspace (original art + AI attempts) in tabWorkspaces.ebook!
+        tabWorkspaces.ebook = captureCurrentTabSnapshot();
+
+        // Switch to Paperback tab without restoring any old paperback canvas
+        setAppMode("paperback", { skipSaveCurrent: true, skipRestoreTarget: true });
+
+        // Initialize Paperback tab with the finished 1600×2560 Ebook cover as its Front Cover
+        aiTopLayerImg = null;
+        aiBottomLayerImg = null;
+        aiVerticalOffset = 0;
+        aiOffsetSlider.value = 0;
+        aiOffsetLabel.textContent = "0 px";
+        aiAlignRow.style.display = "none";
+
+        historyItems = [];
+        activeHistoryIndex = -1;
+        renderHistoryBar();
+
+        sourceImg = finishedImg;
+        origDimText.textContent = `${finishedImg.width} × ${finishedImg.height}`;
+        sourceRatioBadge.textContent = detectRatioLabel(finishedImg.width, finishedImg.height);
+
+        customZoom = 100;
+        scaleSlider.value = 100;
+        scaleValLabel.textContent = "100%";
+        scaleFitWidthBtn.classList.add("active");
+        scaleContainBtn.classList.remove("active");
+        customScaleRow.style.display = "none";
+
+        viewResultBtn.disabled = true;
+        viewRawAiBtn.disabled = true;
+        downloadPngBtn.disabled = true;
+        downloadJpgBtn.disabled = true;
+        downloadRawAiBtn.disabled = true;
+        downloadKdpPdfBtn.disabled = true;
+        redoBottomOnlyBtn.disabled = true;
+        redoTopOnlyBtn.disabled = true;
+        generateBtn.disabled = false;
+        saveProjectBtn.disabled = false;
+        sendToPaperbackBtn.disabled = false;
+        pickCoverColorBtn.disabled = false;
+        applySolidBackBtn.disabled = false;
+
+        snapFrontCoverPaperback("right_trim");
+        setViewMode("layout");
+        tabWorkspaces.paperback = captureCurrentTabSnapshot();
+        showStatus("Sent Ebook to Paperback Wrap! Your Ebook tab is still preserved if you switch back.", false, 4500);
+      } catch (err) {
+        console.error(err);
+        showStatus(`Could not send to Paperback: ${err.message}`, false, 0, true);
+      }
+    });
+
     downloadKdpPdfBtn.addEventListener("click", async () => {
       if (!sourceImg) return;
       showStatus("Generating 300 DPI Print-Ready PDF (with guide layer hidden)...", true);
@@ -3094,11 +3463,47 @@
     // Project Save / Load / Export / Import
     // =========================================================================
 
+    function serializeTabSnapshot(snap) {
+      if (!snap || !snap.sourceImg) return null;
+      return {
+        source_file_name: snap.sourceFileName || sourceFileName || "cover",
+        source_data_url: snap.sourceImg.src,
+        active_history_index: snap.activeHistoryIndex,
+        state: {
+          imgX: snap.imgX,
+          imgY: snap.imgY,
+          imgW: snap.imgW,
+          imgH: snap.imgH,
+          baseFitScale: snap.baseFitScale,
+          customZoom: snap.customZoom,
+          activePosPreset: snap.activePosPreset,
+          viewMode: snap.viewMode,
+          topPrompt: snap.topPrompt || "",
+          bottomPrompt: snap.bottomPrompt || "",
+          preserveOriginal: snap.preserveOriginal !== false,
+          feather: typeof snap.feather === "number" ? snap.feather : 48,
+          aiVerticalOffset: snap.aiVerticalOffset || 0
+        },
+        history: (snap.historyItems || []).map((h) => ({
+          label: h.label,
+          topDataUrl: h.topDataUrl || (h.topImg ? h.topImg.src : ""),
+          bottomDataUrl: h.bottomDataUrl || (h.bottomImg ? h.bottomImg.src : "")
+        }))
+      };
+    }
+
     function buildProjectPayload(name) {
+      // Keep active tab snapshot up to date before saving
+      tabWorkspaces[appMode] = captureCurrentTabSnapshot();
+
       let compositeDataUrl = null;
       if (aiTopLayerImg || aiBottomLayerImg) {
         compositeDataUrl = getCleanCompositeDataURL("image/png");
       }
+
+      const tabsPayload = {};
+      if (tabWorkspaces.ebook) tabsPayload.ebook = serializeTabSnapshot(tabWorkspaces.ebook);
+      if (tabWorkspaces.paperback) tabsPayload.paperback = serializeTabSnapshot(tabWorkspaces.paperback);
 
       return {
         name: name || sourceFileName || "Untitled_Cover",
@@ -3108,6 +3513,7 @@
         guide_data_url: kdpGuideImg ? kdpGuideImg.src : null,
         composite_data_url: compositeDataUrl,
         active_history_index: activeHistoryIndex,
+        tabs: tabsPayload,
         state: {
           appMode,
           kdpSpec,
@@ -3137,6 +3543,7 @@
           lineHeight: parseInt(lineHeightSlider.value, 10),
           blurbY: parseInt(blurbYSlider.value, 10),
           scrimOpacity: parseInt(scrimOpacitySlider.value, 10),
+          scrimBlur: parseInt(scrimBlurSlider.value, 10),
           textShadow: parseInt(textShadowSlider.value, 10),
           spineTitle: spineTitleInput.value,
           spineTitleColor: spineTitleColorInput.value,
@@ -3149,7 +3556,8 @@
           spineNumber: spineNumberInput.value,
           spineNumberColor: spineNumberColorInput.value,
           spineNumberPos: parseInt(spineNumberPosSlider.value, 10),
-          spineNumberSize: parseInt(spineNumberSizeSlider.value, 10)
+          spineNumberSize: parseInt(spineNumberSizeSlider.value, 10),
+          solidBackColor: solidBackColorInput.value
         },
         history: historyItems.map((h) => ({
           label: h.label,
@@ -3169,14 +3577,70 @@
       });
     }
 
+    async function hydrateTabFromSaved(tabData, mode) {
+      if (!tabData || !tabData.source_data_url) return null;
+      const sImg = await loadImagePromise(tabData.source_data_url);
+      if (!sImg) return null;
+      const ts = tabData.state || {};
+      const rawH = tabData.hydrated_history || tabData.history || [];
+      const hItems = [];
+      for (const h of rawH) {
+        const topImg = await loadImagePromise(h.topDataUrl);
+        const botImg = h.bottomDataUrl === h.topDataUrl ? topImg : await loadImagePromise(h.bottomDataUrl);
+        if (topImg || botImg) {
+          hItems.push({
+            label: h.label || "Saved Attempt",
+            topImg: topImg || botImg,
+            bottomImg: botImg || topImg,
+            topDataUrl: h.topDataUrl || h.bottomDataUrl,
+            bottomDataUrl: h.bottomDataUrl || h.topDataUrl,
+            thumbUrl: h.topDataUrl || h.bottomDataUrl
+          });
+        }
+      }
+      const targetIdx =
+        hItems.length > 0
+          ? (typeof tabData.active_history_index === "number" &&
+              tabData.active_history_index >= 0 &&
+              tabData.active_history_index < hItems.length
+              ? tabData.active_history_index
+              : hItems.length - 1)
+          : -1;
+      const defaultW = mode === "paperback" ? kdpSpec.work_w : 1600;
+      const bScale = ts.baseFitScale || (defaultW / sImg.width);
+      return {
+        sourceImg: sImg,
+        sourceFileName: tabData.source_file_name || "cover",
+        imgX: typeof ts.imgX === "number" ? ts.imgX : 0,
+        imgY: typeof ts.imgY === "number" ? ts.imgY : 0,
+        imgW: typeof ts.imgW === "number" ? ts.imgW : Math.round(sImg.width * bScale),
+        imgH: typeof ts.imgH === "number" ? ts.imgH : Math.round(sImg.height * bScale),
+        baseFitScale: bScale,
+        customZoom: ts.customZoom || 100,
+        activePosPreset: ts.activePosPreset || (mode === "ebook" ? "both" : "right_trim"),
+        viewMode: hItems.length > 0 ? (ts.viewMode || "result") : "layout",
+        aiTopLayerImg: targetIdx >= 0 ? hItems[targetIdx].topImg : null,
+        aiBottomLayerImg: targetIdx >= 0 ? hItems[targetIdx].bottomImg : null,
+        aiVerticalOffset: ts.aiVerticalOffset || 0,
+        historyItems: hItems,
+        activeHistoryIndex: targetIdx,
+        topPrompt: ts.topPrompt || "",
+        bottomPrompt: ts.bottomPrompt || "",
+        preserveOriginal: ts.preserveOriginal !== false,
+        feather: typeof ts.feather === "number" ? ts.feather : 48
+      };
+    }
+
     async function restoreProjectData(data) {
       showStatus(`Loading project "${data.name || "Cover"}"...`, true);
       try {
-        const srcUrl = data.source_data_url;
-        if (!srcUrl) throw new Error("Project file does not contain a valid source image.");
-
         const st = data.state || {};
         const restoredMode = data.app_mode || st.appMode || "ebook";
+        const savedTabs = data.hydrated_tabs || data.tabs || null;
+
+        if (!data.source_data_url && !(savedTabs && (savedTabs.ebook || savedTabs.paperback))) {
+          throw new Error("Project file does not contain a valid source image.");
+        }
 
         if (st.kdpSpec) {
           kdpSpec = st.kdpSpec;
@@ -3186,39 +3650,19 @@
           await applyKdpTemplateMeta(kdpSpec);
         }
 
-        setAppMode(restoredMode);
+        // Hydrate both tabs if present in this unified project
+        tabWorkspaces = { ebook: null, paperback: null };
+        if (savedTabs) {
+          if (savedTabs.ebook) tabWorkspaces.ebook = await hydrateTabFromSaved(savedTabs.ebook, "ebook");
+          if (savedTabs.paperback) tabWorkspaces.paperback = await hydrateTabFromSaved(savedTabs.paperback, "paperback");
+        }
 
-        sourceImg = await loadImagePromise(srcUrl);
-        sourceFileName = data.source_file_name || data.name || "cover";
-        projectNameInput.value = data.name || sourceFileName;
+        setAppMode(restoredMode, { skipSaveCurrent: true, skipRestoreTarget: true });
 
-        origDimText.textContent = `${sourceImg.width} × ${sourceImg.height}`;
-        sourceRatioBadge.textContent = detectRatioLabel(sourceImg.width, sourceImg.height);
-
-        baseFitScale = st.baseFitScale || (TARGET_W / sourceImg.width);
-        customZoom = st.customZoom || 100;
-        scaleSlider.value = customZoom;
-        scaleValLabel.textContent = `${customZoom}%`;
-
-        imgX = typeof st.imgX === "number" ? st.imgX : 0;
-        imgY = typeof st.imgY === "number" ? st.imgY : 0;
-        imgW = typeof st.imgW === "number" ? st.imgW : Math.round(sourceImg.width * baseFitScale);
-        imgH = typeof st.imgH === "number" ? st.imgH : Math.round(sourceImg.height * baseFitScale);
-
-        updatePositionButtons(st.activePosPreset || "custom");
+        // Restore shared paperback typography & model settings
         if (st.model) modelSelect.value = st.model;
         if (st.customModel) customModelInput.value = st.customModel;
         customModelRow.style.display = modelSelect.value === "custom" ? "flex" : "none";
-
-        topPromptInput.value = st.topPrompt || "";
-        bottomPromptInput.value = st.bottomPrompt || "";
-        preserveOriginalCheck.checked = st.preserveOriginal !== false;
-        featherSlider.value = typeof st.feather === "number" ? st.feather : 48;
-        featherValLabel.textContent = `${featherSlider.value} px`;
-        aiVerticalOffset = st.aiVerticalOffset || 0;
-        aiOffsetSlider.value = aiVerticalOffset;
-        aiOffsetLabel.textContent = `${aiVerticalOffset > 0 ? "+" : ""}${aiVerticalOffset} px`;
-
         backHookInput.value = st.backHook || "";
         backBlurbInput.value = st.backBlurb || "";
         if (st.blurbFont) blurbFontSelect.value = st.blurbFont;
@@ -3236,6 +3680,9 @@
         blurbYVal.textContent = `${blurbYSlider.value} px`;
         scrimOpacitySlider.value = typeof st.scrimOpacity === "number" ? st.scrimOpacity : 55;
         scrimVal.textContent = `${scrimOpacitySlider.value}%`;
+        const restoredScrimBlur = typeof st.scrimBlur === "number" ? st.scrimBlur : 36;
+        scrimBlurSlider.value = restoredScrimBlur;
+        scrimBlurVal.textContent = restoredScrimBlur === 0 ? "0 px (Hard)" : `${restoredScrimBlur} px`;
         textShadowSlider.value = typeof st.textShadow === "number" ? st.textShadow : 14;
         shadowVal.textContent = `${textShadowSlider.value} px`;
         spineTitleInput.value = st.spineTitle || "";
@@ -3256,6 +3703,48 @@
         spineNumberPosVal.textContent = `${spineNumberPosSlider.value}%`;
         spineNumberSizeSlider.value = st.spineNumberSize || 36;
         spineNumberSizeVal.textContent = `${spineNumberSizeSlider.value} px`;
+        if (st.solidBackColor) {
+          solidBackColorInput.value = st.solidBackColor;
+          solidBackHexInput.value = st.solidBackColor.toUpperCase();
+        }
+
+        projectNameInput.value = data.name || data.source_file_name || "cover";
+
+        if (tabWorkspaces[restoredMode]) {
+          applyTabSnapshot(tabWorkspaces[restoredMode], restoredMode);
+          const tabsLoaded = [tabWorkspaces.ebook ? "Ebook" : null, tabWorkspaces.paperback ? "Paperback" : null].filter(Boolean).join(" + ");
+          showStatus(`Loaded project "${data.name || sourceFileName}" (${tabsLoaded})`, false, 4500);
+          return;
+        }
+
+        // Legacy single-tab project fallback
+        const srcUrl = data.source_data_url;
+        sourceImg = await loadImagePromise(srcUrl);
+        sourceFileName = data.source_file_name || data.name || "cover";
+        projectNameInput.value = data.name || sourceFileName;
+
+        origDimText.textContent = `${sourceImg.width} × ${sourceImg.height}`;
+        sourceRatioBadge.textContent = detectRatioLabel(sourceImg.width, sourceImg.height);
+
+        baseFitScale = st.baseFitScale || (TARGET_W / sourceImg.width);
+        customZoom = st.customZoom || 100;
+        scaleSlider.value = customZoom;
+        scaleValLabel.textContent = `${customZoom}%`;
+
+        imgX = typeof st.imgX === "number" ? st.imgX : 0;
+        imgY = typeof st.imgY === "number" ? st.imgY : 0;
+        imgW = typeof st.imgW === "number" ? st.imgW : Math.round(sourceImg.width * baseFitScale);
+        imgH = typeof st.imgH === "number" ? st.imgH : Math.round(sourceImg.height * baseFitScale);
+
+        updatePositionButtons(st.activePosPreset || "custom");
+        topPromptInput.value = st.topPrompt || "";
+        bottomPromptInput.value = st.bottomPrompt || "";
+        preserveOriginalCheck.checked = st.preserveOriginal !== false;
+        featherSlider.value = typeof st.feather === "number" ? st.feather : 48;
+        featherValLabel.textContent = `${featherSlider.value} px`;
+        aiVerticalOffset = st.aiVerticalOffset || 0;
+        aiOffsetSlider.value = aiVerticalOffset;
+        aiOffsetLabel.textContent = `${aiVerticalOffset > 0 ? "+" : ""}${aiVerticalOffset} px`;
 
         const rawHist = data.hydrated_history || data.history || [];
         historyItems = [];
@@ -3276,6 +3765,9 @@
 
         generateBtn.disabled = false;
         saveProjectBtn.disabled = false;
+        sendToPaperbackBtn.disabled = false;
+        pickCoverColorBtn.disabled = false;
+        applySolidBackBtn.disabled = false;
 
         if (historyItems.length > 0) {
           const targetIdx = typeof data.active_history_index === "number" && data.active_history_index >= 0 && data.active_history_index < historyItems.length
@@ -3300,6 +3792,7 @@
           setViewMode("layout");
         }
 
+        tabWorkspaces[restoredMode] = captureCurrentTabSnapshot();
         updateGapSummary();
         renderHistoryBar();
         renderCanvas();
@@ -3311,6 +3804,7 @@
     }
 
     function resetToBlankProject() {
+      tabWorkspaces = { ebook: null, paperback: null };
       sourceImg = null;
       sourceFileName = "cover";
       projectNameInput.value = "";
@@ -3367,6 +3861,8 @@
       blurbYVal.textContent = "230 px";
       scrimOpacitySlider.value = 55;
       scrimVal.textContent = "55%";
+      scrimBlurSlider.value = 36;
+      scrimBlurVal.textContent = "36 px";
       textShadowSlider.value = 14;
       shadowVal.textContent = "14 px";
 
@@ -3401,6 +3897,12 @@
       redoTopOnlyBtn.disabled = true;
       generateBtn.disabled = true;
       saveProjectBtn.disabled = true;
+      sendToPaperbackBtn.disabled = true;
+      pickCoverColorBtn.disabled = true;
+      applySolidBackBtn.disabled = true;
+      setColorPickerMode(false);
+      solidBackColorInput.value = "#141724";
+      solidBackHexInput.value = "#141724";
 
       if (appMode === "ebook") {
         updatePositionButtons("both");
@@ -3485,7 +3987,9 @@
         }
         projectsListContainer.innerHTML = "";
         list.forEach((p) => {
-          const modeTag = p.app_mode === "paperback" ? "📖 Paperback" : "📱 Ebook";
+          const modeTag = (p.has_ebook && p.has_paperback)
+            ? "📱 Ebook + 📖 Paperback"
+            : (p.app_mode === "paperback" ? "📖 Paperback" : "📱 Ebook");
           const row = document.createElement("div");
           row.className = "meta-bar";
           row.style.cursor = "pointer";

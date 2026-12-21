@@ -38,17 +38,17 @@ The entire application consists of two self-contained files with zero frontend b
 - **`POST /api/kdp_template` & `GET /api/default_template`**: Parses official Amazon KDP `.zip` or `.png` cover calculator templates, extracts trim size, page count, paper type, spine width, and bleed dimensions, and generates a 300 DPI transparent guide overlay.
 - **`POST /api/expand`**: Proxies image outpainting/expansion requests to `https://openrouter.ai/api/v1/images` using the prepared reference canvas and user prompt.
 - **`POST /api/export_print_pdf`**: Uses `Pillow` (`PIL.Image`) to generate a 300 DPI print-ready PDF with exact physical inch dimensions matching KDP's MediaBox requirements.
-- **`GET /api/projects` & `POST /api/projects/save`**: Saves and loads complete multi-attempt cover projects inside the local `projects/` directory.
+- **`GET /api/projects` & `POST /api/projects/save`**: Saves and loads unified dual-tab (`ebook/` + `paperback/`) multi-attempt cover projects inside the local `projects/` directory (while staying backwards-compatible with legacy single-tab projects).
 
 ### `index.html` (Single-File HTML5 Canvas Studio)
-- **Two Modes**:
+- **Two Independent Modes (Preserved Together in One Project)**:
   1. **Ebook Cover Mode (`1600 × 2560` • 5:8 aspect ratio)**:
      - Takes 3:4 or 4:5 character/cover art (e.g., from Leonardo, Midjourney, or Flux) and expands the top, bottom, or both to fit standard 5:8 ebook dimensions.
-     - Supports **Partial Fine-Tune** (`Keep Top • Redo Bottom` or `Keep Bottom • Redo Top`) and mix-and-match history across attempts.
+     - Supports **Partial Fine-Tune** (`Keep Top • Redo Bottom` or `Keep Bottom • Redo Top`), mix-and-match history across attempts, and one-click **Send Ebook to Paperback Tab →**.
   2. **Paperback Full Wrap Mode (KDP Template)**:
-     - Places the front cover on the right side (aligned to the right spine fold and bleed) and uses AI outpainting to seamlessly extend the artwork across the spine and back cover on the left.
+     - Places the front cover on the right side (aligned to the right spine fold and bleed) and either uses AI outpainting to extend the artwork across the spine and back cover **or** fills the spine and back cover with a **Solid Color (No AI)** via color swatch, hex code, or canvas **Pick from Cover** eyedropper.
      - Includes a live **KDP Calculator** (Trim size, page count, paper type) and official KDP `.zip`/`.png` template dropzone.
-     - Includes a built-in **Back Cover Blurb & Spine Typography Studio** with live Google Fonts, readability vignette/scrim, drop shadow, rotated spine title/author, and upright series numbering.
+     - Includes a built-in **Back Cover Blurb & Spine Typography Studio** with live Google Fonts, readability vignette/scrim (adjustable opacity + edge softness from `0 px` hard edge to `100 px` soft feather), drop shadow, rotated spine title/author, and upright series numbering.
 
 ---
 

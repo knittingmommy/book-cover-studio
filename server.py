@@ -280,12 +280,21 @@ class AppHandler(SimpleHTTPRequestHandler):
                         try:
                             with open(meta_path, "r", encoding="utf-8") as f:
                                 meta = json.load(f)
+                            tabs_meta = meta.get("tabs", {})
+                            has_ebook = bool(tabs_meta.get("ebook")) or meta.get("app_mode") == "ebook"
+                            has_paperback = bool(tabs_meta.get("paperback")) or meta.get("app_mode") == "paperback"
+                            total_attempts = (
+                                len(tabs_meta.get("ebook", {}).get("history", []))
+                                + len(tabs_meta.get("paperback", {}).get("history", []))
+                            ) if tabs_meta else len(meta.get("history", []))
                             projects.append({
                                 "slug": entry,
                                 "name": meta.get("name", entry),
                                 "app_mode": meta.get("app_mode", "ebook"),
+                                "has_ebook": has_ebook,
+                                "has_paperback": has_paperback,
                                 "updated_at": meta.get("updated_at", ""),
-                                "attempt_count": len(meta.get("history", [])),
+                                "attempt_count": total_attempts,
                                 "folder_path": p_dir
                             })
                         except Exception:
@@ -323,6 +332,33 @@ class AppHandler(SimpleHTTPRequestHandler):
                             "bottomDataUrl": bot_url or top_url
                         })
                 meta["hydrated_history"] = hydrated_history
+
+                # Hydrate dual-tab workspaces (ebook + paperback) if present
+                if isinstance(meta.get("tabs"), dict):
+                    hydrated_tabs = {}
+                    for tab_key in ("ebook", "paperback"):
+                        t_meta = meta["tabs"].get(tab_key)
+                        if not isinstance(t_meta, dict):
+                            continue
+                        t_dir = os.path.join(p_dir, tab_key)
+                        t_out = dict(t_meta)
+                        t_src = t_meta.get("source_file")
+                        if t_src:
+                            t_out["source_data_url"] = file_to_data_url(os.path.join(t_dir, t_src))
+                        t_hist = []
+                        for h in t_meta.get("history", []):
+                            top_url = file_to_data_url(os.path.join(t_dir, h.get("top_file", "")))
+                            bot_url = file_to_data_url(os.path.join(t_dir, h.get("bottom_file", "")))
+                            if top_url or bot_url:
+                                t_hist.append({
+                                    "label": h.get("label", "Attempt"),
+                                    "topDataUrl": top_url or bot_url,
+                                    "bottomDataUrl": bot_url or top_url
+                                })
+                        t_out["hydrated_history"] = t_hist
+                        hydrated_tabs[tab_key] = t_out
+                    meta["hydrated_tabs"] = hydrated_tabs
+
                 self.send_json(200, meta)
             except Exception as e:
                 self.send_json(500, {"error": f"Failed to load project: {e}"})
@@ -463,6 +499,44 @@ class AppHandler(SimpleHTTPRequestHandler):
                 if composite_data_url:
                     save_data_url_to_file(composite_data_url, os.path.join(p_dir, f"{slug}_latest.png"))
 
+                # Save dual-tab workspaces (ebook + paperback) into subfolders if provided
+                saved_tabs_meta = {}
+                raw_tabs = body.get("tabs")
+                if isinstance(raw_tabs, dict):
+                    for tab_key in ("ebook", "paperback"):
+                        t_data = raw_tabs.get(tab_key)
+                        if not isinstance(t_data, dict) or not t_data.get("source_data_url"):
+                            continue
+                        t_dir = os.path.join(p_dir, tab_key)
+                        os.makedirs(t_dir, exist_ok=True)
+                        save_data_url_to_file(t_data["source_data_url"], os.path.join(t_dir, "original.png"))
+                        t_hist_meta = []
+                        for idx, item in enumerate(t_data.get("history", [])):
+                            num = idx + 1
+                            top_d = item.get("topDataUrl")
+                            bot_d = item.get("bottomDataUrl")
+                            top_f = f"attempt_{num}_top.png"
+                            bot_f = f"attempt_{num}_bottom.png"
+                            if top_d:
+                                save_data_url_to_file(top_d, os.path.join(t_dir, top_f))
+                            if bot_d:
+                                if bot_d == top_d:
+                                    bot_f = top_f
+                                else:
+                                    save_data_url_to_file(bot_d, os.path.join(t_dir, bot_f))
+                            t_hist_meta.append({
+                                "label": item.get("label", f"Attempt {num}"),
+                                "top_file": top_f,
+                                "bottom_file": bot_f
+                            })
+                        saved_tabs_meta[tab_key] = {
+                            "source_file": "original.png",
+                            "source_file_name": t_data.get("source_file_name", slug),
+                            "state": t_data.get("state", {}),
+                            "active_history_index": t_data.get("active_history_index", len(t_hist_meta) - 1),
+                            "history": t_hist_meta
+                        }
+
                 project_meta = {
                     "name": name,
                     "slug": slug,
@@ -473,7 +547,8 @@ class AppHandler(SimpleHTTPRequestHandler):
                     "source_file_name": body.get("source_file_name", slug),
                     "state": body.get("state", {}),
                     "active_history_index": body.get("active_history_index", len(saved_history_meta) - 1),
-                    "history": saved_history_meta
+                    "history": saved_history_meta,
+                    "tabs": saved_tabs_meta
                 }
 
                 with open(os.path.join(p_dir, "project.json"), "w", encoding="utf-8") as f:
