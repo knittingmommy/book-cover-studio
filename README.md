@@ -2,6 +2,12 @@
 
 A local, browser-based generative outpainting and typography studio built for indie authors. Turn your 3:4 or 4:5 cover artwork into a full **1600×2560 (5:8) Ebook Cover**, or turn your front cover into a complete **300 DPI Amazon KDP Paperback Wrap** with spine lettering, back-cover blurb formatting, and one-click Print-Ready PDF export.
 
+> **✨ What's New in v1.1.0:**
+> - **One-Click Send Ebook → Paperback:** Send your finished `1600×2560` ebook cover straight to the Paperback tab without exporting and re-uploading.
+> - **Solid Color Back & Spine Fill (No AI Needed):** Pick a color with the swatch, paste a hex code, or use the built-in **Pick from Cover** eyedropper.
+> - **Vignette Edge Softness:** Adjust the back-cover blurb vignette from a crisp hard edge (`0 px`) to an ultra-soft fade (`100 px`).
+> - **Unified Dual-Tab Project Saving:** Switch between Ebook and Paperback freely—**Save Project** now saves both tabs together in one project (`📱 Ebook + 📖 Paperback`).
+
 ---
 
 ## 📸 Studio Preview
