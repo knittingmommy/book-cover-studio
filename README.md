@@ -23,6 +23,11 @@ A local, browser-based generative outpainting and typography studio built for in
 | :---: | :---: | :---: |
 | ![KDP & Position Controls](screenshots/sidebar_kdp_and_position.png) | ![Export & Blurb Controls](screenshots/sidebar_export_and_blurb.png) | ![Spine Lettering Controls](screenshots/sidebar_spine_lettering.png) |
 
+### ✨ New in v1.1.0: Updated Controls
+| 1. Send Ebook to Paperback Tab | 2. Solid Color Back & Spine Fill | 3. Vignette Edge Softness Slider |
+| :---: | :---: | :---: |
+| ![Send Ebook to Paperback Tab Button](screenshots/new-button-send-to-paperback-tab.png) | ![Solid Color Back & Spine Fill Controls](screenshots/new-fill-background-solid-color.png) | ![Vignette Edge Softness Slider](screenshots/new-vignette-softness-slider.png) |
+
 ---
 
 ## 🚀 Quickstart Option A: Let Your AI Set It Up For You
