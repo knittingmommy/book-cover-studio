@@ -23,6 +23,8 @@ os.makedirs(TEMPLATES_DIR, exist_ok=True)
 # Standard KDP spine width multipliers (inches per page)
 KDP_SPINE_MULTIPLIERS = {
     "BW_CREAM": 0.0025,
+    "BW_GROUNDWOOD": 0.00235,
+    "GROUNDWOOD": 0.00235,
     "BW_WHITE": 0.002252,
     "COLOR_STANDARD": 0.002252,
     "COLOR_PREMIUM": 0.002347,
@@ -108,13 +110,15 @@ def parse_kdp_filename(filename, img_w, img_h):
     and calculate exact geometry in both 300 DPI and native template pixels.
     """
     base = os.path.basename(filename)
-    m = re.search(r"(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)_(\d+)_([A-Z]+_[A-Z]+)", base)
+    m = re.search(r"(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)_(\d+)_([A-Z]+(?:_[A-Z]+)?)", base)
     bleed_in = 0.125
     if m:
         trim_w_in = float(m.group(1))
         trim_h_in = float(m.group(2))
         pages = int(m.group(3))
         paper_code = m.group(4)
+        if paper_code == "GROUNDWOOD":
+            paper_code = "BW_GROUNDWOOD"
         mult = KDP_SPINE_MULTIPLIERS.get(paper_code, 0.0025)
         spine_w_in = round(pages * mult, 4)
     else:

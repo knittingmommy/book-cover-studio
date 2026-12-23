@@ -66,7 +66,7 @@ Because this repo includes an `AGENTS.md` blueprint, you can also ask your AI th
 * **One-Click Send to Paperback:** Once your ebook cover looks right, click **📖 Send Ebook to Paperback Tab →** to drop the finished `1600×2560` cover straight onto the Paperback Full Wrap front cover (no exporting and re-uploading required), while keeping your Ebook tab intact.
 
 ### 📖 Mode 2: KDP Paperback Full Wrap Studio
-* **Official KDP Template Support:** Drop your official Amazon KDP Cover Calculator `.zip` or `.png` template directly onto the page—or use the built-in KDP Calculator (Trim Size, Page Count, and Paper Type: B&W Cream, B&W White, Standard/Premium Color).
+* **Official KDP Template Support:** Drop your official Amazon KDP Cover Calculator `.zip` or `.png` template directly onto the page—or use the built-in KDP Calculator (Trim Size, Page Count, and Paper Type: B&W Cream, B&W Groundwood, B&W White, Standard/Premium Color).
 * **Automatic Spine & Back Cover Outpainting (or Solid Color Fill):** Snaps your front cover to the right side of the wrap and either uses AI to seamlessly extend your background atmosphere across the spine and back cover, **or** fills the spine and back cover with a **Solid Color (No AI)** using a visual color swatch, hex code input, or the built-in **💉 Pick from Cover** eyedropper.
 * **Back Cover Blurb & Spine Typography Studio:**
   * Format your **Hook/Tagline** and **Back Cover Blurb** with book-ready Google Fonts, custom colors, line spacing, and alignment (Left, Centered, or Full Justified).
